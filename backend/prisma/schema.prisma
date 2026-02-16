@@ -1,0 +1,122 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  createdAt DateTime @default(now())
+
+  boards        Board[]
+  boardMembers  BoardMember[]
+  tasksCreated  Task[]         @relation("TaskCreator")
+  taskAssignees TaskAssignee[]
+  activities    ActivityLog[]
+}
+
+model Board {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdById String
+  createdBy   User @relation(fields: [createdById], references: [id])
+
+  members    BoardMember[]
+  lists      List[]
+  activities ActivityLog[]
+
+  @@index([createdById])
+}
+
+model BoardMember {
+  id       String   @id @default(cuid())
+  role     String   @default("member") // "owner" | "member"
+  joinedAt DateTime @default(now())
+
+  userId  String
+  user    User  @relation(fields: [userId], references: [id])
+  boardId String
+  board   Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, boardId])
+  @@index([boardId])
+}
+
+model List {
+  id        String   @id @default(cuid())
+  title     String
+  position  Int
+  createdAt DateTime @default(now())
+
+  boardId String
+  board   Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  tasks Task[]
+
+  @@index([boardId])
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  status      String   @default("todo") // "todo" | "in_progress" | "done"
+  position    Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  listId      String
+  list        List @relation(fields: [listId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User @relation("TaskCreator", fields: [createdById], references: [id])
+
+  assignees  TaskAssignee[]
+  activities ActivityLog[]
+
+  @@index([listId])
+  @@index([createdById])
+}
+
+model TaskAssignee {
+  id         String   @id @default(cuid())
+  assignedAt DateTime @default(now())
+
+  taskId String
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId String
+  user   User @relation(fields: [userId], references: [id])
+
+  @@unique([taskId, userId])
+  @@index([taskId])
+  @@index([userId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  action    String   // "task_created" | "task_updated" | "task_deleted" | "task_moved" | "member_assigned" | "member_unassigned"
+  details   String   @default("") // JSON string with extra info
+  createdAt DateTime @default(now())
+
+  boardId String
+  board   Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  taskId  String?
+  task    Task?  @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@index([boardId])
+  @@index([taskId])
+  @@index([userId])
+}
